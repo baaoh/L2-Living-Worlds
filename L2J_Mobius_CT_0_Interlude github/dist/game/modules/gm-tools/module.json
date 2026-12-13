@@ -1,0 +1,10 @@
+{
+  "id": "gm-tools",
+  "name": "GM Tools",
+  "version": "1.0.0",
+  "apiVersion": "1",
+  "entrypoint": "modules.gmtools.GmToolsModule",
+  "description": "GM helpers: .fullbuff (self, party or target), .heal and .cleanse. Buff lists are edited in config/module.ini.",
+  "author": "local",
+  "priority": 100
+}
