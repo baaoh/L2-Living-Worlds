@@ -5,7 +5,8 @@ param(
 	[switch]$Restore
 )
 $ErrorActionPreference = 'Stop'
-if (Get-Process java -ErrorAction SilentlyContinue) { throw 'A java process is running: stop the server first.' }
+$running = Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'GameServer|LoginServer' }
+if ($running) { throw 'The game or login server is running: stop the server first.' }
 $libs = Join-Path $Pack 'libs'
 $live = Join-Path $libs 'GameServer.jar'
 $official = Join-Path $libs 'GameServer.jar.official'
@@ -25,12 +26,16 @@ Copy-Item -Force $built $live
 
 $module = Join-Path $Pack 'game\modules\autopilot'
 $ini = Join-Path $module 'config\module.ini'
-$bonus = $null
-if (Test-Path $ini) { $m = Select-String -Path $ini -Pattern '^\s*ZoneLevelBonus\s*=\s*(\d+)' | Select-Object -First 1; if ($m) { $bonus = $m.Matches[0].Groups[1].Value } }
+# Your values (any Key = Value already set in the pack's module.ini) are carried over into the new file.
+$kept = @{}
+if (Test-Path $ini) { Get-Content $ini | Where-Object { $_ -match '^\s*([A-Za-z]\w*)\s*=\s*(.*)$' } | ForEach-Object { $kept[$Matches[1]] = $Matches[2].Trim() } }
 $script = Join-Path $module 'scripts\AutopilotModule.java'
 if (-not $isOurs) { Copy-Item -Force $script "$script.official" }
 $src = Join-Path $PSScriptRoot 'L2J_Mobius_CT_0_Interlude github\dist\game\modules\autopilot'
 Copy-Item -Force (Join-Path $src 'scripts\AutopilotModule.java') (Join-Path $module 'scripts\AutopilotModule.java')
 Copy-Item -Force (Join-Path $src 'config\module.ini') $ini
-if ($bonus) { [IO.File]::WriteAllText($ini, ((Get-Content -Raw $ini) -replace '(?m)^ZoneLevelBonus = \d+', "ZoneLevelBonus = $bonus")) }
-Write-Host "Installed the fork's GameServer.jar and autopilot module (ZoneLevelBonus = $(if ($bonus) { $bonus } else { 0 }))."
+$text = Get-Content -Raw $ini
+foreach ($key in $kept.Keys) { $text = $text -replace "(?m)^$key\s*=.*?(\r?)$", ("$key = " + $kept[$key].Replace('$', '$$') + '$1') }
+[IO.File]::WriteAllText($ini, $text)
+Write-Host "Installed the fork's GameServer.jar and autopilot module."
+Get-Content $ini | Where-Object { $_ -match '^ZoneLevelBonus' } | ForEach-Object { Write-Host "  $_" }

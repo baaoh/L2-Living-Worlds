@@ -64,6 +64,7 @@ public class AutopilotModule implements GameModule
 		final boolean gmOnly = context.config().getBoolean("GmOnly", true);
 		final boolean showStatus = context.config().getBoolean("ShowStatus", true);
 		PilotTuning.setLevelBonus(context.config().getInt("ZoneLevelBonus", 0));
+		PilotTuning.setCondition(context.config().getString("ZoneLevelBonusWhen", "PartyOrBuffed"), context.config().getInt("ZoneLevelBonusMinParty", 3), context.config().getInt("ZoneLevelBonusMinBuffs", 15));
 		ThreadPool.scheduleAtFixedRate(() -> tick(showStatus), 1000, 1000);
 		context.handlers().registerVoicedCommand(new IVoicedCommandHandler()
 		{
@@ -138,7 +139,16 @@ public class AutopilotModule implements GameModule
 			}
 		}
 		final int bonus = PilotTuning.levelBonus();
-		player.sendMessage((bonus == 0) ? "Autopilot hunts zones and monsters for your own level." : ("Autopilot hunts zones and monsters as if you were " + bonus + " levels higher (level " + Math.min(85, player.getLevel() + bonus) + ")."));
+		if (bonus == 0)
+		{
+			player.sendMessage("Autopilot hunts zones and monsters for your own level.");
+		}
+		else
+		{
+			final boolean on = PilotTuning.active(player);
+			player.sendMessage("Autopilot hunts as if " + bonus + " levels higher " + PilotTuning.condition() + ".");
+			player.sendMessage("Now: party of " + PilotTuning.partySize(player) + ", " + PilotTuning.buffCount(player) + " buffs, so " + (on ? ("ON (hunts as level " + Math.min(85, player.getLevel() + bonus) + ")") : "OFF (hunts for your own level)") + ".");
+		}
 		if (!value.isEmpty())
 		{
 			player.sendMessage("It applies at its next zone decision; set ZoneLevelBonus in config/module.ini to keep it after a restart.");
