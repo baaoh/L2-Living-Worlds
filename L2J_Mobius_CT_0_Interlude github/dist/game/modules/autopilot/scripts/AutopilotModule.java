@@ -488,13 +488,13 @@ public class AutopilotModule implements GameModule
 				hold(bonus - params.step(), now, params);
 				return;
 			}
-			if (_kills < 5)
+			if (_kills < 3)
 			{
 				return;
 			}
 			final double seconds = killSeconds();
 			final double loss = loss();
-			// Danger reads early (every kill from the 5th); easy and the experience check wait for the full count.
+			// Danger reads early (every kill from the 3rd); easy and the experience check wait for the full count.
 			if ((loss >= params.hardLoss()) || (seconds >= params.slowKillSeconds()))
 			{
 				move(pilot, bonus - params.step(), (loss >= params.hardLoss()) ? ("the party missed " + Math.round(loss * 100) + "% HP in fights") : ("kills took " + Math.round(seconds) + " s"));

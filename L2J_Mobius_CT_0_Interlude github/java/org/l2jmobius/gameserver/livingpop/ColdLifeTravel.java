@@ -842,10 +842,10 @@ final class ColdLifeTravel
 			final Zone area = context.catalog().zone(name);
 			return (area == null) ? 0 : crowd.believed(bot.getId(), name, name.equals(bot.getZone()) && isHunting(bot.getActivity()), (exact == null) ? 0 : exact.getOrDefault(name, 0), ZoneChooser.capacityOf(area, capacity), now, hour);
 		});
-		// The stay counts from when it began hunting there; on a trip or in town it is not locked (it is deciding where to go) but the trip still counts against a move.
+		// The stay counts from when it began hunting there (local fork: an autopilot is never held, it follows its level bonus at once); on a trip or in town it is not locked (it is deciding where to go) but the trip still counts against a move.
 		final long minStay = crowdParams.minStayMs();
 		// A zone the bots lately found too little to fight in is not chosen (FPC-546); its quest hunts still go there (questWay).
-		final CrowdRules.Stay stay = ((crowd == null) || !crowdParams.sticky() || (bot.getZone() == null)) ? null : new CrowdRules.Stay(isHunting(bot.getActivity()) ? crowd.stayed(bot.getId(), bot.getZone(), now) : minStay, minStay);
+		final CrowdRules.Stay stay = ((crowd == null) || !crowdParams.sticky() || (bot.getZone() == null) || PilotTuning.isPilot(bot.getId())) ? null : new CrowdRules.Stay(isHunting(bot.getActivity()) ? crowd.stayed(bot.getId(), bot.getZone(), now) : minStay, minStay);
 		return new ZoneChooser.Situation(level, bot.getRace(), current, town, budget, occupancy, capacity, avoiding ? avoided.get(0) : null, freeTeleport(bot, context), bot.getEscapes() > 0, wary, zoneWorth(bot, believed, context), stay, avoided, z -> mayEnter(bot, z) && !ColdLife.zoneYield().dry(z.name(), now));
 	}
 
