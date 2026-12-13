@@ -80,6 +80,22 @@ public class Spawn extends Location
 	/** Link to NPC spawn territory */
 	private NpcSpawnTerritory _spawnTerritory = null;
 	/** Minimum respawn delay */
+	/** Local fork: ordinary monsters (not raid bosses or their minions) respawn after their delay times this (gm-tools MonsterRespawnMultiplier). */
+	private static volatile double _monsterRespawnMultiplier = 1.0;
+	private static final long MIN_MONSTER_RESPAWN_MS = 3000;
+
+	/** @param multiplier the respawn delay multiplier for ordinary monsters, 0.05 to 10 (1 = retail) */
+	public static void setMonsterRespawnMultiplier(double multiplier)
+	{
+		_monsterRespawnMultiplier = Double.isNaN(multiplier) ? 1.0 : Math.max(0.05, Math.min(10.0, multiplier));
+	}
+
+	/** @return the respawn delay multiplier for ordinary monsters */
+	public static double getMonsterRespawnMultiplier()
+	{
+		return _monsterRespawnMultiplier;
+	}
+
 	private int _respawnMinDelay;
 	/** Maximum respawn delay */
 	private int _respawnMaxDelay;
@@ -278,7 +294,13 @@ public class Spawn extends Location
 			_scheduledCount++;
 			
 			// Schedule the next respawn.
-			RespawnTaskManager.getInstance().add(oldNpc, System.currentTimeMillis() + (hasRespawnRandom() ? Rnd.get(_respawnMinDelay, _respawnMaxDelay) : _respawnMinDelay));
+			long delay = hasRespawnRandom() ? Rnd.get(_respawnMinDelay, _respawnMaxDelay) : _respawnMinDelay;
+			final double multiplier = _monsterRespawnMultiplier;
+			if ((multiplier != 1.0) && oldNpc.isMonster() && !oldNpc.isRaid() && !oldNpc.isRaidMinion())
+			{
+				delay = Math.max(MIN_MONSTER_RESPAWN_MS, (long) (delay * multiplier)); // local fork: MonsterRespawnMultiplier
+			}
+			RespawnTaskManager.getInstance().add(oldNpc, System.currentTimeMillis() + delay);
 		}
 		
 		// Notify the spawn group, it rolls the replacement itself.

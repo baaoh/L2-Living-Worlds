@@ -16,6 +16,7 @@ import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.model.actor.Summon;
 import org.l2jmobius.gameserver.model.skill.Skill;
 import org.l2jmobius.gameserver.model.skill.holders.SkillLearn;
+import org.l2jmobius.gameserver.model.spawns.Spawn;
 import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
 import org.l2jmobius.gameserver.modules.GameModule;
 import org.l2jmobius.gameserver.modules.ModuleContext;
@@ -45,6 +46,9 @@ public class GmToolsModule implements GameModule
 		s.manaPercent = Math.max(1, context.config().getInt("ManaFlowPercentPerSecond", 100));
 		s.manaSeconds = context.config().getInt("ManaFlowDurationSeconds", 18000);
 
+		// Local fork: ordinary monsters respawn faster (or slower); raid bosses and their minions keep their timers.
+		Spawn.setMonsterRespawnMultiplier(context.config().getDouble("MonsterRespawnMultiplier", 1.0));
+		context.logging().info("Monster respawn delay x" + Spawn.getMonsterRespawnMultiplier());
 		final Commands commands = new Commands(s);
 		context.handlers().registerVoicedCommand(commands);
 		final Learner learner = new Learner(context.config().getBoolean("LearnGmOnly", false), context.config().getBoolean("LearnCostsSp", true), context.config().getBoolean("LearnNeedsBooks", false));
