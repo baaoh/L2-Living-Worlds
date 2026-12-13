@@ -13,8 +13,8 @@ $official = Join-Path $libs 'GameServer.jar.official'
 if ($Restore)
 {
 	Copy-Item -Force $official $live
-	$m = Join-Path $Pack 'game\modules\autopilot\scripts\AutopilotModule.java'
-	if (Test-Path "$m.official") { Copy-Item -Force "$m.official" $m }
+	$m = Join-Path $Pack 'game\modules\autopilot'
+	if (Test-Path "$m\AutopilotModule.java.official") { Copy-Item -Force "$m\AutopilotModule.java.official" "$m\scripts\AutopilotModule.java" }
 	Write-Host 'Restored the official GameServer.jar and autopilot module script.'
 	return
 }
@@ -30,7 +30,8 @@ $ini = Join-Path $module 'config\module.ini'
 $kept = @{}
 if (Test-Path $ini) { Get-Content $ini | Where-Object { $_ -match '^\s*([A-Za-z]\w*)\s*=\s*(.*)$' } | ForEach-Object { $kept[$Matches[1]] = $Matches[2].Trim() } }
 $script = Join-Path $module 'scripts\AutopilotModule.java'
-if (-not $isOurs) { Copy-Item -Force $script "$script.official" }
+$backup = Join-Path $module 'AutopilotModule.java.official' # outside scripts\, where the server compiles every file
+if (-not $isOurs) { Copy-Item -Force $script $backup }
 $src = Join-Path $PSScriptRoot 'L2J_Mobius_CT_0_Interlude github\dist\game\modules\autopilot'
 Copy-Item -Force (Join-Path $src 'scripts\AutopilotModule.java') (Join-Path $module 'scripts\AutopilotModule.java')
 Copy-Item -Force (Join-Path $src 'config\module.ini') $ini
