@@ -266,8 +266,75 @@ public class AutopilotModule implements GameModule
 	}
 
 	/** Auto level tuning (module.ini Auto*). */
-	private record AutoParams(int start, int step, int evalKills, int fastKillSeconds, int slowKillSeconds, double easyLoss, double hardLoss, double keepExp, long holdMs)
+	private static final class AutoParams
 	{
+		private final int _start;
+		private final int _step;
+		private final int _evalKills;
+		private final int _fastKillSeconds;
+		private final int _slowKillSeconds;
+		private final double _easyLoss;
+		private final double _hardLoss;
+		private final double _keepExp;
+		private final long _holdMs;
+
+		AutoParams(int start, int step, int evalKills, int fastKillSeconds, int slowKillSeconds, double easyLoss, double hardLoss, double keepExp, long holdMs)
+		{
+			_start = start;
+			_step = step;
+			_evalKills = evalKills;
+			_fastKillSeconds = fastKillSeconds;
+			_slowKillSeconds = slowKillSeconds;
+			_easyLoss = easyLoss;
+			_hardLoss = hardLoss;
+			_keepExp = keepExp;
+			_holdMs = holdMs;
+		}
+
+		int start()
+		{
+			return _start;
+		}
+
+		int step()
+		{
+			return _step;
+		}
+
+		int evalKills()
+		{
+			return _evalKills;
+		}
+
+		int fastKillSeconds()
+		{
+			return _fastKillSeconds;
+		}
+
+		int slowKillSeconds()
+		{
+			return _slowKillSeconds;
+		}
+
+		double easyLoss()
+		{
+			return _easyLoss;
+		}
+
+		double hardLoss()
+		{
+			return _hardLoss;
+		}
+
+		double keepExp()
+		{
+			return _keepExp;
+		}
+
+		long holdMs()
+		{
+			return _holdMs;
+		}
 	}
 
 	/**
