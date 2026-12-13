@@ -1583,6 +1583,7 @@ final class PhantomHunterDriver
 		// A living bot hunts near its level and stays in its zone; far-below monsters only when nothing else is there.
 		final PhantomData data = _mgr._phantoms.get(phantom.getObjectId());
 		final Location home = ((data != null) && (data.livingBotId != 0) && !data.recruited) ? data.home : null;
+		final int fitLevel = (data == null) ? phantom.getLevel() : org.l2jmobius.gameserver.livingpop.PilotTuning.huntLevel(phantom.getLevel(), data.livingBotId); // an autopilot hunts as if higher (local fork)
 		final List<Monster> low = new ArrayList<>();
 		final List<Monster> nearby = new ArrayList<>();
 		final List<Monster> candidates = new ArrayList<>();
@@ -1607,7 +1608,7 @@ final class PhantomHunterDriver
 			{
 				continue;
 			}
-			final PhantomFightRules.LivingFit fit = (home == null) ? PhantomFightRules.LivingFit.FITS : PhantomFightRules.livingFit(phantom.getLevel(), monster.getLevel(), monster.calculateDistance2D(home));
+			final PhantomFightRules.LivingFit fit = (home == null) ? PhantomFightRules.LivingFit.FITS : PhantomFightRules.livingFit(fitLevel, monster.getLevel(), monster.calculateDistance2D(home));
 			if (fit == PhantomFightRules.LivingFit.FITS)
 			{
 				candidates.add(monster);

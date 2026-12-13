@@ -130,11 +130,11 @@ final class ColdLifeTravel
 					moveReason = leaveWhy;
 				}
 			}
-			else if ((choice == null) && (zone != null) && (bot.getLevel() > zone.lastLevel()))
+			else if ((choice == null) && (zone != null) && (PilotTuning.huntLevel(bot) > zone.lastLevel()))
 			{
 				// Outleveled and too poor for any gatekeeper: a zone that fits on its own land is still a walk away.
 				final ZoneChooser.Choice walk = ZoneChooser.walkFallback(situation(bot, zone, town, budget, now, context), catalog);
-				if ((walk != null) && walk.zone().suits(bot.getLevel()) && !walk.zone().name().equals(zone.name()))
+				if ((walk != null) && walk.zone().suits(PilotTuning.huntLevel(bot)) && !walk.zone().name().equals(zone.name()))
 				{
 					betterZone = walk.zone().name();
 					lastResort = true;
@@ -329,7 +329,7 @@ final class ColdLifeTravel
 	 */
 	private static boolean areaWalkWaits(ColdBot bot, Zone zone, Zone target, long now, Context context)
 	{
-		if ((target == null) || target.name().equals(zone.name()) || !target.ground().equals(zone.ground()) || !zone.suits(bot.getLevel()))
+		if ((target == null) || target.name().equals(zone.name()) || !target.ground().equals(zone.ground()) || !zone.suits(PilotTuning.huntLevel(bot)))
 		{
 			return false;
 		}
@@ -657,7 +657,7 @@ final class ColdLifeTravel
 			// Nothing better it can afford: go back to where it was, even if it no longer fits perfectly.
 			final ZoneChooser.Choice back = ZoneChooser.route(current, town, catalog, situation.freeTeleport());
 			// Not to a zone it has outgrown: a fitting zone on foot comes first (below), and the old one is the last resort.
-			final boolean outgrown = bot.getLevel() > current.lastLevel();
+			final boolean outgrown = PilotTuning.huntLevel(bot) > current.lastLevel();
 			if ((back != null) && !outgrown && (back.fee() <= bot.getAdena()) && !situation.cannotReturnFrom(current, catalog) && !situation.avoids(current) && !situation.shut(current))
 			{
 				choice = back;
@@ -684,7 +684,7 @@ final class ColdLifeTravel
 		{
 			bot.setActivity(IN_TOWN);
 			bot.setLeg(TravelLeg.stay(point(bot), now, context.travel().retryMs()));
-			final boolean allAvoided = catalog.zones().stream().anyMatch(z -> !z.isStarter() && z.suits(bot.getLevel())) && catalog.zones().stream().noneMatch(z -> !z.isStarter() && z.suits(bot.getLevel()) && !situation.avoids(z));
+			final boolean allAvoided = catalog.zones().stream().anyMatch(z -> !z.isStarter() && z.suits(PilotTuning.huntLevel(bot))) && catalog.zones().stream().noneMatch(z -> !z.isStarter() && z.suits(PilotTuning.huntLevel(bot)) && !situation.avoids(z));
 			events.add(new DecisionLog.Event("stuck-" + town.name(), allAvoided ? ("Waits in " + town.name() + ": every zone that fits is avoided for now") : ("Cannot afford the way to a zone that fits from " + town.name() + " yet. Waits in town")));
 			return;
 		}
@@ -827,7 +827,7 @@ final class ColdLifeTravel
 		final List<String> avoided = new ArrayList<>(risk.avoidedZones(now));
 		avoided.removeIf(name -> newbieGrounds(bot, name, context));
 		final boolean avoiding = !avoided.isEmpty();
-		final int level = avoiding ? Math.max(1, bot.getLevel() - ColdRisk.AVOID_LEVEL_PENALTY) : bot.getLevel();
+		final int level = avoiding ? Math.max(1, PilotTuning.huntLevel(bot) - ColdRisk.AVOID_LEVEL_PENALTY) : PilotTuning.huntLevel(bot);
 		final ColdRisk.Params riskParams = context.risk();
 		final String wary = ((riskParams != null) && (risk.deathZone() != null) && !avoided.contains(risk.deathZone()) && (risk.zoneDeaths() > 0) && ((now - risk.lastDeathAt()) < riskParams.avoidMs()) && !newbieGrounds(bot, risk.deathZone(), context)) ? risk.deathZone() : null;
 		final CrowdRules.Memory crowd = _crowd;
@@ -857,7 +857,7 @@ final class ColdLifeTravel
 		{
 			return null;
 		}
-		final int level = bot.getLevel();
+		final int level = PilotTuning.huntLevel(bot);
 		final java.util.function.ToDoubleFunction<Zone> kills;
 		final java.util.function.ToDoubleFunction<Zone> exp;
 		java.util.function.ToDoubleFunction<Zone> mixed = null; // 4.0 with ZoneMoneyWeight: experience and adena by its greed
@@ -999,7 +999,7 @@ final class ColdLifeTravel
 		final List<GoalRoute.Option> options = new ArrayList<>();
 		for (Zone zone : context.catalog().zones())
 		{
-			if (zone.isStarter() || !ZoneChooser.huntable(zone) || !zone.suits(bot.getLevel()))
+			if (zone.isStarter() || !ZoneChooser.huntable(zone) || !zone.suits(PilotTuning.huntLevel(bot)))
 			{
 				continue;
 			}

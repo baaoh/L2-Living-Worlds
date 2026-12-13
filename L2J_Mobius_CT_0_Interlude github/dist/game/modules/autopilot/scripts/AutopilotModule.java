@@ -7,6 +7,7 @@ import org.l2jmobius.commons.threads.ThreadPool;
 import org.l2jmobius.gameserver.ai.Intention;
 import org.l2jmobius.gameserver.handler.IVoicedCommandHandler;
 import org.l2jmobius.gameserver.livingpop.LivingPopulationManager;
+import org.l2jmobius.gameserver.livingpop.PilotTuning;
 import org.l2jmobius.gameserver.managers.PhantomManager;
 import org.l2jmobius.gameserver.model.World;
 import org.l2jmobius.gameserver.model.actor.Player;
@@ -62,6 +63,7 @@ public class AutopilotModule implements GameModule
 		}
 		final boolean gmOnly = context.config().getBoolean("GmOnly", true);
 		final boolean showStatus = context.config().getBoolean("ShowStatus", true);
+		PilotTuning.setLevelBonus(context.config().getInt("ZoneLevelBonus", 0));
 		ThreadPool.scheduleAtFixedRate(() -> tick(showStatus), 1000, 1000);
 		context.handlers().registerVoicedCommand(new IVoicedCommandHandler()
 		{
@@ -76,6 +78,10 @@ public class AutopilotModule implements GameModule
 				if ("follow".equals(command))
 				{
 					watch(player, (params == null) ? "" : params.trim());
+				}
+				else if ((params != null) && params.trim().toLowerCase().startsWith("level"))
+				{
+					level(player, params.trim().substring(5).trim());
 				}
 				else
 				{
@@ -114,6 +120,29 @@ public class AutopilotModule implements GameModule
 			unwatch(e.getPlayer(), null);
 		});
 		context.logging().info("Autopilot enabled: .autopilot, .follow" + (gmOnly ? " (GM only)." : "."));
+	}
+
+	/** .autopilot level [N]: shows or sets how many levels higher an autopilot hunts (until restart; ZoneLevelBonus keeps it). */
+	private void level(Player player, String value)
+	{
+		if (!value.isEmpty())
+		{
+			try
+			{
+				PilotTuning.setLevelBonus(Integer.parseInt(value));
+			}
+			catch (NumberFormatException e)
+			{
+				player.sendMessage("Usage: .autopilot level <0-" + PilotTuning.MAX_BONUS + ">");
+				return;
+			}
+		}
+		final int bonus = PilotTuning.levelBonus();
+		player.sendMessage((bonus == 0) ? "Autopilot hunts zones and monsters for your own level." : ("Autopilot hunts zones and monsters as if you were " + bonus + " levels higher (level " + Math.min(85, player.getLevel() + bonus) + ")."));
+		if (!value.isEmpty())
+		{
+			player.sendMessage("It applies at its next zone decision; set ZoneLevelBonus in config/module.ini to keep it after a restart.");
+		}
 	}
 
 	private void autopilot(Player player, boolean spot)
