@@ -2107,6 +2107,10 @@ final class PhantomHunterDriver
 	 */
 	void roam(Player phantom, PhantomData data)
 	{
+		if ((data.livingBotId < 0) && !data.recruited && seekMonster(phantom, data))
+		{
+			return; // local fork: an autopilot heads for the nearest monster it would fight beyond its scan range
+		}
 		final int radius = (data.population != null) ? Math.max(ROAM_MIN_DISTANCE + 100, data.population.radius) : ROAM_RADIUS;
 		Location fallback = null;
 		for (int attempt = 0; attempt < ROAM_ATTEMPTS; attempt++)
@@ -2132,6 +2136,61 @@ final class PhantomHunterDriver
 			phantom.setRunning();
 			phantom.getAI().setIntention(Intention.MOVE_TO, fallback);
 		}
+	}
+
+	/** Local fork: how far an idle autopilot looks for a monster before it roams at random. */
+	private static final int SEEK_RANGE = 3500;
+	/** Local fork: path checks per seek (the nearest candidates first). */
+	private static final int SEEK_PATH_CHECKS = 8;
+
+	/**
+	 * Local fork: an autopilot that found nothing within its auto-play scan (LongRange) walks toward the nearest free
+	 * monster it would fight further out, within its hunting ground, instead of a random spot that may hold nothing.
+	 * Monsters in its level window come first, far-below ones only when nothing else is there (as the target pick does).
+	 * @return whether it set off toward one
+	 */
+	private boolean seekMonster(Player phantom, PhantomData data)
+	{
+		final Location home = data.home;
+		final int fitLevel = org.l2jmobius.gameserver.livingpop.PilotTuning.huntLevel(phantom, data.livingBotId);
+		final List<Monster> fits = new ArrayList<>();
+		final List<Monster> low = new ArrayList<>();
+		for (Monster monster : World.getInstance().getVisibleObjectsInRange(phantom, Monster.class, SEEK_RANGE))
+		{
+			if (monster.isDead() || monster.isAlikeDead() || isPhantomForbiddenTarget(monster) || !monster.isAutoAttackable(phantom) || isContestedByPlayer(monster, phantom) || (Math.abs(phantom.getZ() - monster.getZ()) >= 800))
+			{
+				continue;
+			}
+			final PhantomFightRules.LivingFit fit = (home == null) ? PhantomFightRules.LivingFit.FITS : PhantomFightRules.livingFit(fitLevel, monster.getLevel(), monster.calculateDistance2D(home));
+			if (fit == PhantomFightRules.LivingFit.FITS)
+			{
+				fits.add(monster);
+			}
+			else if (fit == PhantomFightRules.LivingFit.LOW)
+			{
+				low.add(monster);
+			}
+		}
+		final List<Monster> found = fits.isEmpty() ? low : fits;
+		if (found.isEmpty())
+		{
+			return false;
+		}
+		found.sort(Comparator.comparingDouble(monster -> monster.calculateDistance2D(phantom)));
+		// The nearest one it can run to in a straight line; else the nearest, and the pathfinder routes the walk.
+		Monster pick = found.get(0);
+		for (int i = 0; i < Math.min(SEEK_PATH_CHECKS, found.size()); i++)
+		{
+			final Monster monster = found.get(i);
+			if (GeoEngine.getInstance().canMoveToTarget(phantom.getX(), phantom.getY(), phantom.getZ(), monster.getX(), monster.getY(), monster.getZ(), phantom.getInstanceId()))
+			{
+				pick = monster;
+				break;
+			}
+		}
+		phantom.setRunning();
+		phantom.getAI().setIntention(Intention.MOVE_TO, new Location(pick.getX(), pick.getY(), pick.getZ()));
+		return true;
 	}
 
 	/** @return {@code true} if a live monster is close enough that the phantom should not sit to rest. */
