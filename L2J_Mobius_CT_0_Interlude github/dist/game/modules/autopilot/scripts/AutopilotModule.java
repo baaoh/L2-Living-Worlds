@@ -82,6 +82,7 @@ public class AutopilotModule implements GameModule
 		{
 			setAuto(true);
 		}
+		Gauge.log = message -> context.logging().info(message);
 		// Auto level: what the autopilot's group does in fights, kills and deaths.
 		context.events().<OnCreatureAttack> onPlayers(EventType.ON_CREATURE_ATTACK, e -> engaged(e.getAttacker(), e.getTarget()));
 		context.events().<OnCreatureSkillUse> onPlayers(EventType.ON_CREATURE_SKILL_USE, e -> engaged(e.getCaster(), e.getTarget()));
@@ -345,6 +346,9 @@ public class AutopilotModule implements GameModule
 	 */
 	private static final class Gauge
 	{
+		/** Every decision goes to the server log (game/log/java0.log, "module.autopilot"). */
+		static volatile java.util.function.Consumer<String> log;
+
 		final int objectId;
 		private final Map<Integer, Long> _fights = new ConcurrentHashMap<>();
 		private int _kills;
@@ -519,7 +523,17 @@ public class AutopilotModule implements GameModule
 			}
 			_steppedUp = false;
 			_last = "held at +" + bonus + " (" + Math.round(seconds) + " s a kill, " + Math.round(loss * 100) + "% HP missing)";
+			note(pilot, "Auto level " + _last + ", " + String.format("%,d", Math.round(expHour)) + " exp/h");
 			restart(); // a new window at the same level
+		}
+
+		private static void note(Player pilot, String text)
+		{
+			final java.util.function.Consumer<String> out = log;
+			if (out != null)
+			{
+				out.accept(pilot.getName() + " (level " + pilot.getLevel() + "): " + text);
+			}
 		}
 
 		private void hold(int level, long now, AutoParams params)
@@ -537,9 +551,11 @@ public class AutopilotModule implements GameModule
 			if (now == from)
 			{
 				_last = "stays at +" + now + " (" + why + ")";
+				note(pilot, "Auto level " + _last);
 				return;
 			}
 			_last = "+" + from + " to +" + now + " (" + why + ")";
+			note(pilot, "Auto level " + _last);
 			pilot.sendMessage("Auto level: hunts as if " + now + " levels higher (" + (now > from ? "harder" : "easier") + " zones): " + why + ".");
 		}
 	}
