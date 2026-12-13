@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.l2jmobius.commons.threads.ThreadPool;
 import org.l2jmobius.gameserver.data.xml.SkillData;
+import org.l2jmobius.gameserver.data.xml.SkillTreeData;
 import org.l2jmobius.gameserver.handler.CommunityBoardHandler;
 import org.l2jmobius.gameserver.handler.IParseBoardHandler;
 import org.l2jmobius.gameserver.handler.IVoicedCommandHandler;
@@ -14,6 +15,7 @@ import org.l2jmobius.gameserver.model.actor.Creature;
 import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.model.actor.Summon;
 import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.model.skill.holders.SkillLearn;
 import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
 import org.l2jmobius.gameserver.modules.GameModule;
 import org.l2jmobius.gameserver.modules.ModuleContext;
@@ -45,6 +47,8 @@ public class GmToolsModule implements GameModule
 
 		final Commands commands = new Commands(s);
 		context.handlers().registerVoicedCommand(commands);
+		final Learner learner = new Learner(context.config().getBoolean("LearnGmOnly", false), context.config().getBoolean("LearnCostsSp", true), context.config().getBoolean("LearnNeedsBooks", false));
+		context.handlers().registerVoicedCommand(learner);
 		ThreadPool.scheduleAtFixedRate(commands::manaTick, 1000, 1000);
 		// Alt+B buffer page buttons: bypass _bbsgmtools;fullbuff[;party|target] and _bbsgmtools;mana[;...], then the page again.
 		context.handlers().registerBoard(new IParseBoardHandler()
@@ -58,7 +62,11 @@ public class GmToolsModule implements GameModule
 				{
 					commands.onCommand(what, player, (parts.length > 2) ? parts[2].trim() : "");
 				}
-				CommunityBoardHandler.getInstance().handleParseCommand("_bbstop;buffer/main.html", player);
+				else if (what.equals("learn"))
+				{
+					learner.onCommand("learn", player, "");
+				}
+				CommunityBoardHandler.getInstance().handleParseCommand("_bbstop;" + ((parts.length > 3) ? parts[3].trim() : "buffer/main.html"), player);
 				return true;
 			}
 
@@ -71,7 +79,105 @@ public class GmToolsModule implements GameModule
 				};
 			}
 		});
-		context.logging().info("GM Tools module enabled: .fullbuff .heal .cleanse .mana (GmOnly=" + s.gmOnly + ")");
+		context.logging().info("GM Tools module enabled: .fullbuff .heal .cleanse .mana (GmOnly=" + s.gmOnly + "), .learn");
+	}
+
+	/**
+	 * .learn (and the Alt+B button): learns every class skill available at the character's level, as the trainer would,
+	 * repeating until nothing more can be learned. It spends SP like the trainer (LearnCostsSp) and skips skills that need a
+	 * spellbook or other item unless LearnNeedsBooks = False lets them be learned without it.
+	 */
+	private static class Learner implements IVoicedCommandHandler
+	{
+		private final boolean _gmOnly;
+		private final boolean _costsSp;
+		private final boolean _needsBooks;
+
+		Learner(boolean gmOnly, boolean costsSp, boolean needsBooks)
+		{
+			_gmOnly = gmOnly;
+			_costsSp = costsSp;
+			_needsBooks = needsBooks;
+		}
+
+		@Override
+		public boolean onCommand(String command, Player player, String params)
+		{
+			if (player == null)
+			{
+				return false;
+			}
+			if (_gmOnly && !player.isGM())
+			{
+				player.sendMessage("Only GMs can use .learn.");
+				return true;
+			}
+			int learned = 0;
+			long spent = 0;
+			int needSp = 0;
+			int needBook = 0;
+			boolean progress = true;
+			while (progress && (learned < 500))
+			{
+				progress = false;
+				for (SkillLearn learn : SkillTreeData.getInstance().getAvailableSkills(player, player.getPlayerClass(), false, false))
+				{
+					if (_needsBooks && !learn.getRequiredItems().isEmpty())
+					{
+						needBook++;
+						continue;
+					}
+					final long cost = _costsSp ? learn.getLevelUpSp() : 0;
+					if (player.getSp() < cost)
+					{
+						needSp++;
+						continue;
+					}
+					final Skill skill = SkillData.getInstance().getSkill(learn.getSkillId(), learn.getSkillLevel());
+					if (skill == null)
+					{
+						continue;
+					}
+					if (cost > 0)
+					{
+						player.setSp(player.getSp() - cost);
+					}
+					player.addSkill(skill, true);
+					learned++;
+					spent += cost;
+					progress = true;
+				}
+				if (progress)
+				{
+					needSp = 0;
+					needBook = 0;
+				}
+			}
+			if (learned > 0)
+			{
+				player.sendSkillList();
+				player.broadcastUserInfo();
+			}
+			player.sendMessage((learned == 0) ? "No new skills to learn at your level." : ("Learned " + learned + " skill level(s)" + (_costsSp ? (" for " + spent + " SP") : "") + "."));
+			if (needSp > 0)
+			{
+				player.sendMessage(needSp + " more need SP you do not have yet.");
+			}
+			if (needBook > 0)
+			{
+				player.sendMessage(needBook + " more need a spellbook or other item: learn those at your trainer.");
+			}
+			return true;
+		}
+
+		@Override
+		public String[] getCommandList()
+		{
+			return new String[]
+			{
+				"learn"
+			};
+		}
 	}
 
 	private static class Settings
